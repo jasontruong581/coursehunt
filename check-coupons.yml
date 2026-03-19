@@ -1,0 +1,40 @@
+name: Check Coupon Validity
+
+on:
+  schedule:
+    # Run every hour — check all active coupons and hide expired ones
+    - cron: '0 * * * *'
+  workflow_dispatch:  # Allow manual trigger from GitHub UI
+
+jobs:
+  check-coupons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install httpx python-dotenv
+
+      - name: Run coupon checker
+        env:
+          COURSEHUNT_API_KEY: ${{ secrets.COURSEHUNT_API_KEY }}
+          COURSEHUNT_API_URL: ${{ secrets.COURSEHUNT_API_URL }}
+          UDEMY_CLIENT_ID: ${{ secrets.UDEMY_CLIENT_ID }}
+          UDEMY_CLIENT_SECRET: ${{ secrets.UDEMY_CLIENT_SECRET }}
+        run: python coupon_checker.py
+
+      - name: Notify on failure
+        if: failure()
+        run: |
+          curl -X POST "${{ secrets.TELEGRAM_NOTIFY_URL }}" \
+            -H "Content-Type: application/json" \
+            -d '{"text": "⚠️ CourseHunt: Coupon checker failed! Check GitHub Actions."}'
